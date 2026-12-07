@@ -88,7 +88,10 @@ namespace Multiplayer.Client
             x += 120 + 10;
 
             if (Widgets.ButtonText(new Rect(x, 0, 120, 35), "Quit".Translate()))
+            {
+                WriteDesyncInfoOnce();
                 MainMenuPatch.AskQuitToMainMenu();
+            }
 
             GUI.EndGroup();
         }
@@ -103,11 +106,18 @@ namespace Multiplayer.Client
             const float maxWait = 5f;
 
             var shouldWrite = hostInfo != null || Time.realtimeSinceStartup - openedAt > maxWait;
-            if (!infoWritten && shouldWrite && desyncInfo.ReadyToSave)
-            {
-                desyncInfo.Save(hostInfo);
-                infoWritten = true;
-            }
+            if (shouldWrite && desyncInfo.ReadyToSave)
+                WriteDesyncInfoOnce();
+        }
+
+        // Quit and rejoin close the desync window before its timed write of the desync zip.
+        // An early write makes Save block the game until the mod and patch list and the replay copy are ready.
+        public void WriteDesyncInfoOnce()
+        {
+            if (infoWritten) return;
+
+            desyncInfo.Save(hostInfo);
+            infoWritten = true;
         }
     }
 
