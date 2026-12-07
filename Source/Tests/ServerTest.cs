@@ -97,6 +97,45 @@ public class ServerTest
     }
 
     [Test]
+    public void RejoinDropsPacketsOfOldGameUntilLoadingEnds()
+    {
+        var errors = new List<string>();
+        ServerLog.error = errors.Add;
+        teardownActions.Add(() => ServerLog.error = Assert.Fail);
+
+        var (server, conn) = MakeServerWithPlayingConnection();
+        Assert.That(server.worldData.TryStartJoinPointCreation(true), Is.True);
+
+        conn.HandleReceiveRaw(new ByteReader([(byte)Packets.Client_RequestRejoin]), true);
+        conn.HandleReceiveRaw(new ByteReader([(byte)Packets.Client_FrameTime, 0, 0, 0, 0]), true);
+
+        Assert.That((conn.State, conn.Lenient, errors.Count), Is.EqualTo((ConnectionStateEnum.ServerLoading, true, 1)));
+
+        server.worldData.EndJoinPointCreation();
+
+        var timeoutWatch = Stopwatch.StartNew();
+        while (conn.State != ConnectionStateEnum.ServerPlaying)
+        {
+            if (timeoutWatch.ElapsedMilliseconds > 2000)
+                Assert.Fail("Timeout");
+
+            Thread.Sleep(50);
+        }
+
+        Assert.That(conn.Lenient, Is.False);
+    }
+
+    [Test]
+    public void RejoinWithoutPendingJoinPointEndsLenient()
+    {
+        var (_, conn) = MakeServerWithPlayingConnection();
+
+        conn.HandleReceiveRaw(new ByteReader([(byte)Packets.Client_RequestRejoin]), true);
+
+        Assert.That((conn.State, conn.Lenient), Is.EqualTo((ConnectionStateEnum.ServerPlaying, false)));
+    }
+
+    [Test]
     public void StandaloneJoinWithExistingPlayer_DoesNotStartJoinPoint()
     {
         var server = MakeServer(out var port);
@@ -144,6 +183,25 @@ public class ServerTest
                 Thread.Sleep(50);
             }
         }) { IsBackground = true }.Start();
+    }
+
+    private static (MultiplayerServer, RecordingConnection) MakeServerWithPlayingConnection()
+    {
+        var server = MultiplayerServer.instance = new MultiplayerServer(new ServerSettings
+        {
+            gameName = "Test",
+            direct = false,
+            lan = false
+        });
+        server.worldData.savedGame = Array.Empty<byte>();
+
+        var conn = new RecordingConnection("rejoining");
+        conn.ChangeState(ConnectionStateEnum.ServerPlaying);
+        var player = new ServerPlayer(100, conn);
+        conn.serverPlayer = player;
+        server.playerManager.Players.Add(player);
+
+        return (server, conn);
     }
 
     private MultiplayerServer MakeServer(out int port)
