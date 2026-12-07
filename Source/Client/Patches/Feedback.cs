@@ -33,6 +33,30 @@ namespace Multiplayer.Client.Patches
         static bool Prefix() => !Cancel;
     }
 
+    // In multiplayer, only the player who picks the plant runs this warning.
+    // A message outside the archive takes no id from the shared message id counter.
+    [HarmonyPatch(typeof(Command_SetPlantToGrow), nameof(Command_SetPlantToGrow.WarnAsAppropriate))]
+    static class PlantToGrowWarningNotHistorical
+    {
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
+        {
+            var original = AccessTools.Method(typeof(Messages), nameof(Messages.Message),
+                [typeof(string), typeof(LookTargets), typeof(MessageTypeDef), typeof(bool)]);
+            var replacement = AccessTools.Method(typeof(PlantToGrowWarningNotHistorical), nameof(ShowMessageNotArchivedInMultiplayer));
+
+            foreach (var inst in insts)
+            {
+                if (inst.Calls(original))
+                    inst.operand = replacement;
+
+                yield return inst;
+            }
+        }
+
+        static void ShowMessageNotArchivedInMultiplayer(string text, LookTargets lookTargets, MessageTypeDef def, bool historical) =>
+            Messages.Message(text, lookTargets, def, historical && Multiplayer.Client == null);
+    }
+
     [HarmonyPatch(typeof(Targeter), nameof(Targeter.BeginTargeting), typeof(TargetingParameters), typeof(Action<LocalTargetInfo>), typeof(Pawn), typeof(Action), typeof(Texture2D), typeof(bool))]
     static class CancelBeginTargeting
     {
