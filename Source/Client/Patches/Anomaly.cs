@@ -36,4 +36,21 @@ namespace Multiplayer.Client.Patches
         static void Prefix() => Rand.PushState(Find.TickManager.TicksAbs);
         static void Postfix() => Rand.PopState();
     }
+
+    // The TargetTemperature getter creates a permanent UnnaturalHeat map condition when the map has none.
+    // The heater's inspect string must not create it on one client only.
+    [HarmonyPatch(typeof(Comp_AtmosphericHeater), nameof(Comp_AtmosphericHeater.TargetTemperature), MethodType.Getter)]
+    static class DontCreateHeaterConditionInInterface
+    {
+        static readonly float DefaultTargetTemp = new GameCondition_UnnaturalHeat().heaterTargetTemp;
+
+        static bool Prefix(Comp_AtmosphericHeater __instance, ref float __result)
+        {
+            if (!Multiplayer.InInterface) return true;
+            if (__instance.parent.Map.gameConditionManager.GetActiveCondition(GameConditionDefOf.UnnaturalHeat) != null) return true;
+
+            __result = DefaultTargetTemp;
+            return false;
+        }
+    }
 }
