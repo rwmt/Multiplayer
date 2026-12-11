@@ -105,7 +105,9 @@ public static class SyncConfigs
         {
             try
             {
-                return new ModConfig(id, file, Contents: File.ReadAllText(path));
+                // The game writes settings files with \r\n on Windows and \n on Linux and macOS.
+                // Use \n so that the same settings compare equal on all platforms.
+                return new ModConfig(id, file, Contents: File.ReadAllText(path).Replace("\r\n", "\n"));
             }
             catch (Exception e)
             {
