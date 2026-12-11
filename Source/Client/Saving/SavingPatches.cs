@@ -66,8 +66,24 @@ namespace Multiplayer.Client.Saving
         static void Postfix()
         {
             CacheAverageTileTemperature.Clear();
+            ResetVanillaResultsCachedUntilNextTick();
             Multiplayer.game?.OnDestroy();
             Multiplayer.game = null;
+        }
+
+        // A game load keeps the results that vanilla caches for one game tick on defs and in static fields.
+        // A client that reloads and replays that tick would skip the Rand calls that a joining client makes.
+        static void ResetVanillaResultsCachedUntilNextTick()
+        {
+            foreach (var incidentDef in DefDatabase<IncidentDef>.AllDefsListForReading)
+                if (incidentDef.workerInt != null)
+                    incidentDef.workerInt.lastCheckCanRunTick = -1;
+
+            foreach (var questScriptDef in DefDatabase<QuestScriptDef>.AllDefsListForReading)
+                questScriptDef.lastCheckCanRunTick = -1;
+
+            Fire.lastFireCountUpdateTick = -1;
+            LargeBuildingCellFinder.lastCalculatedCandidatesTick = -1;
         }
     }
 
