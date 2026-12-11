@@ -88,8 +88,12 @@ namespace Multiplayer.Client
         {
             // Todo: this is using a non-public API of Harmony, we should refactor to use https://harmony.pardeike.net/api/HarmonyLib.Harmony.html#HarmonyLib_Harmony_GetOriginalMethod_System_Reflection_MethodInfo_
             // as pardeike suggested in https://github.com/rwmt/Multiplayer/pull/270#issuecomment-1003298289
-            return HarmonySharedState.originals
-                .FirstOrDefault(kv => kv.Key.MethodHandle.GetFunctionPointer().ToInt64() == replacementAddr).Value;
+
+            // Harmony locks its map of patched methods when a mod adds a patch from any thread.
+            // Without the same lock here, a desync trace inside Rand can throw "Collection was modified" on one client only.
+            lock (HarmonySharedState.originals)
+                return HarmonySharedState.originals
+                    .FirstOrDefault(kv => kv.Key.MethodHandle.GetFunctionPointer().ToInt64() == replacementAddr).Value;
         }
 
         public static string JoinStringsAtMost(this IEnumerable<string> strs, int atMost = 3)
