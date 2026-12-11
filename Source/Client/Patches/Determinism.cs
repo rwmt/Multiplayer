@@ -249,6 +249,20 @@ namespace Multiplayer.Client.Patches
         }
     }
 
+    // Some changes to bleeding, like the end of a tend, do not reset the cached bleed rate.
+    // A value cached by the interface could then reach the simulation of one client only.
+    [HarmonyPatch(typeof(HediffSet), nameof(HediffSet.BleedRateTotal), MethodType.Getter)]
+    static class DontCacheBleedRateInInterface
+    {
+        static bool Prefix(HediffSet __instance, ref float __result)
+        {
+            if (!Multiplayer.InInterface || __instance.cachedBleedRate >= 0f) return true;
+
+            __result = __instance.CalculateBleedRate();
+            return false;
+        }
+    }
+
     [HarmonyPatch(typeof(PriorityWork), nameof(PriorityWork.Clear))]
     static class PriorityWorkClearNoInterface
     {

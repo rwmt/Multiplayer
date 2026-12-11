@@ -67,4 +67,44 @@ namespace Multiplayer.Client.Patches
                 Multiplayer.dontSync = false;
         }
     }
+
+    // A recheck from the interface would change on one client only whether pawns fish in this zone.
+    // The simulation rechecks the pause on its own.
+    [HarmonyPatch(typeof(Zone_Fishing), nameof(Zone_Fishing.RecheckPausedDueToResourceCount))]
+    static class DontRecheckFishingZonePauseInInterface
+    {
+        static bool Prefix() => !Multiplayer.InInterface;
+    }
+
+    // The blocked and outdoors checks of a thruster can change its link to the grav engine.
+    // Only the simulation runs these checks. The inspect pane shows the result of the last one.
+    [HarmonyPatch]
+    static class DontRecalculateThrusterInInterface
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(CompGravshipThruster), nameof(CompGravshipThruster.RecalculateBlocked));
+            yield return AccessTools.DeclaredMethod(typeof(CompGravshipThruster), nameof(CompGravshipThruster.RecalculateOutdoors));
+        }
+
+        static bool Prefix() => !Multiplayer.InInterface;
+    }
+
+    // The Vacuum getter writes the stored vacuum of rooms open to space and of doorways.
+    // The simulation reads that stored value directly, without the getter.
+    [HarmonyPatch(typeof(Room), nameof(Room.Vacuum), MethodType.Getter)]
+    static class DontStoreRoomVacuumInInterface
+    {
+        static void Prefix(Room __instance, ref float? __state)
+        {
+            if (Multiplayer.InInterface)
+                __state = __instance.vacuum;
+        }
+
+        static void Finalizer(Room __instance, float? __state)
+        {
+            if (__state.HasValue)
+                __instance.vacuum = __state.Value;
+        }
+    }
 }
