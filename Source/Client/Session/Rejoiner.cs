@@ -26,6 +26,8 @@ public static class Rejoiner
 
     public static void DoRejoin()
     {
+        Find.WindowStack.WindowOfType<DesyncedWindow>()?.WriteDesyncInfoOnce();
+
         Multiplayer.Client.Send(Packets.Client_RequestRejoin);
 
         Multiplayer.Client.ChangeState(ConnectionStateEnum.ClientLoading);
