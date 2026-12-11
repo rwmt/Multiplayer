@@ -34,8 +34,9 @@ public static class SyncConfigs
         tempDir.Delete(true);
         tempDir.Create();
 
+        // The mod id and file name come from the server
         foreach (var config in configs)
-            File.WriteAllText(Path.Combine(TempConfigsPath, $"Mod_{config.ModId}_{config.FileName}.xml"), config.Contents);
+            File.WriteAllText(GetConfigPath(config.ModId, config.FileName), config.Contents);
     }
 
     [SuppressMessage("ReSharper", "StringLiteralTypo")]
