@@ -750,5 +750,23 @@ namespace Multiplayer.Client.Patches
             Multiplayer.Client != null ? length : UnityData.GetIdealBatchCount(length);
     }
 
+    // RimWorld moves a flying pawn to the cell under its flight path when a client draws it.
+    // Clients draw it at different ticks, so this patch moves it at spawn and after each tick of the flight.
+    [HarmonyPatch]
+    static class UpdatePawnFlyerCellEveryTick
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.DeclaredMethod(typeof(PawnFlyer), nameof(PawnFlyer.SpawnSetup));
+            yield return AccessTools.DeclaredMethod(typeof(PawnFlyer), nameof(PawnFlyer.TickInterval));
+        }
+
+        static void Postfix(PawnFlyer __instance)
+        {
+            if (Multiplayer.Client == null || !__instance.Spawned) return;
+            __instance.RecomputePosition();
+        }
+    }
+
 
 }
