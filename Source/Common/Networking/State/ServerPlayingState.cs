@@ -15,6 +15,9 @@ namespace Multiplayer.Common
         [PacketHandler(Packets.Client_RequestRejoin)]
         public void HandleRejoin(ByteReader data)
         {
+            // Drop the packets that the client sends from its old game until it unloads that game.
+            // Set Lenient before ChangeState, because the loading state can end inside ChangeState.
+            connection.Lenient = true;
             connection.ChangeState(ConnectionStateEnum.ServerLoading);
             Player.ResetTimeVotes();
         }

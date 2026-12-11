@@ -35,6 +35,7 @@ public class ServerLoadingState : AsyncConnectionState
         SendWorldData();
 
         Player.SendPlayerList();
+        connection.Lenient = false; // Loading is over, so stop dropping packets without a handler
         connection.ChangeState(ConnectionStateEnum.ServerPlaying);
     }
 
