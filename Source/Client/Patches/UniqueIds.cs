@@ -102,6 +102,36 @@ namespace Multiplayer.Client.Patches
         }
     }
 
+    // The shown messages differ between clients, so during a tick or a command a repeat of a shown message also takes a message id.
+    // The game drops the repeat later, in Messages.Message(Message).
+    [HarmonyPatch]
+    static class BuildRepeatedMessagesInSimulation
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(typeof(Messages), nameof(Messages.Message), [typeof(string), typeof(MessageTypeDef), typeof(bool)]);
+            yield return AccessTools.Method(typeof(Messages), nameof(Messages.Message), [typeof(string), typeof(LookTargets), typeof(MessageTypeDef), typeof(bool)]);
+            yield return AccessTools.Method(typeof(Messages), nameof(Messages.Message), [typeof(string), typeof(LookTargets), typeof(MessageTypeDef), typeof(Quest), typeof(bool)]);
+        }
+
+        static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> insts)
+        {
+            var original = AccessTools.Method(typeof(Messages), nameof(Messages.AcceptsMessage));
+            var replacement = AccessTools.Method(typeof(BuildRepeatedMessagesInSimulation), nameof(AcceptsMessageOnEveryClient));
+
+            foreach (var inst in insts)
+            {
+                if (inst.Calls(original))
+                    inst.operand = replacement;
+
+                yield return inst;
+            }
+        }
+
+        static bool AcceptsMessageOnEveryClient(string text, LookTargets lookTargets) =>
+            (Multiplayer.Ticking || Multiplayer.ExecutingCmds) && !text.NullOrEmpty() || Messages.AcceptsMessage(text, lookTargets);
+    }
+
     [HarmonyPatch(typeof(Archive), nameof(Archive.Add))]
     static class ArchiveAddPatch
     {
