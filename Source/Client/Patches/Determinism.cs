@@ -375,6 +375,42 @@ namespace Multiplayer.Client.Patches
         }
     }
 
+    // A thought alert, like tattered apparel, reads the situational thoughts of a pawn in the interface of one client.
+    // A thought that RimWorld creates or changes during this read would count in the mood on that client before the other clients.
+    [HarmonyPatch(typeof(SituationalThoughtHandler), nameof(SituationalThoughtHandler.AppendMoodThoughts), typeof(ThoughtDef), typeof(List<Thought>))]
+    static class DontRecalculateMoodThoughtsOfDefInInterface
+    {
+        static bool Prefix(SituationalThoughtHandler __instance, ThoughtDef def, List<Thought> thoughts)
+        {
+            if (!Multiplayer.InInterface) return true;
+
+            foreach (var thought in __instance.cachedThoughts)
+                if (thought.def == def && thought.Active)
+                    thoughts.Add(thought);
+
+            return false;
+        }
+    }
+
+    // RimWorld keeps the instant mood of a pawn until the current tick ends.
+    // The simulation would then reuse a value from the needs tab in the same tick, on that client only.
+    [HarmonyPatch(typeof(Need_Mood), nameof(Need_Mood.CurInstantLevel), MethodType.Getter)]
+    static class DontCacheInstantMoodInInterface
+    {
+        static void Prefix(Need_Mood __instance, ref (int tick, float instantMood)? __state)
+        {
+            if (Multiplayer.InInterface)
+                __state = (__instance.lastInstantMoodCheckTick, __instance.lastInstantMood);
+        }
+
+        static void Finalizer(Need_Mood __instance, (int tick, float instantMood)? __state)
+        {
+            if (!__state.HasValue) return;
+
+            (__instance.lastInstantMoodCheckTick, __instance.lastInstantMood) = __state.Value;
+        }
+    }
+
     [HarmonyPatch(typeof(SituationalThoughtHandler), nameof(SituationalThoughtHandler.Notify_SituationalThoughtsDirty))]
     static class NotifyThoughtsDirtyPatch
     {
